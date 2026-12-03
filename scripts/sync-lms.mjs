@@ -312,6 +312,15 @@ async function syncOnce() {
     }
   }
 
+  // Students removed from the LMS (e.g. a duplicate merged into another record) -> hidden here too
+  const lmsStudentKeys = new Set(students.map((s) => `stu:${id(s._id)}`));
+  for (const [key, row] of byLmsId) {
+    if (!key.startsWith("stu:") || lmsStudentKeys.has(key) || row.deletedAt || row.lmsId !== key) continue;
+    await db.student.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
+    row.deletedAt = new Date();
+    n.students++;
+  }
+
   // Registration form entries that aren't students yet -> leads
   for (const r of registrations) {
     if (regStudentIds.has(id(r._id)) || r.studentId) continue;
