@@ -84,7 +84,8 @@ export function CreateFeePlanButton({
             <DialogDescription>
               {courseFee > 0
                 ? `The course fee is ${formatRupees(courseFee)} plus ${gstRateBps / 100}% GST. Change it below for this student only.`
-                : `This course has no fee yet. Enter it below (before ${gstRateBps / 100}% GST); it's saved as the course fee for next time.`}
+                : `This course has no fee yet. Enter it below (before ${gstRateBps / 100}% GST); it's saved as the course fee for next time.`}{" "}
+              The student is emailed this schedule, and a reminder 2 days before each due date.
             </DialogDescription>
           </DialogHeader>
           <form

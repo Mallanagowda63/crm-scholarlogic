@@ -457,22 +457,24 @@ model Document {
 // ---------- Fees ----------
 
 model FeePlan {
-  id             String    @id @default(cuid())
-  studentId      String
-  student        Student   @relation(fields: [studentId], references: [id])
-  courseId       String
-  course         Course    @relation(fields: [courseId], references: [id])
+  id                String    @id @default(cuid())
+  studentId         String
+  student           Student   @relation(fields: [studentId], references: [id])
+  courseId          String
+  course            Course    @relation(fields: [courseId], references: [id])
   /// Course fee before discount and GST.
-  totalAmount    Int
-  discountAmount Int       @default(0)
-  gstRateBps     Int
-  notes          String?
-  createdById    String?
-  createdBy      User?     @relation(fields: [createdById], references: [id])
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  totalAmount       Int
+  discountAmount    Int       @default(0)
+  gstRateBps        Int
+  notes             String?
+  createdById       String?
+  createdBy         User?     @relation(fields: [createdById], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
   /// Plans can't be deleted, so a mistaken plan is cancelled instead.
-  cancelledAt    DateTime?
+  cancelledAt       DateTime?
+  /// When the student was emailed this plan's instalment schedule (scripts/fee-emails.mjs).
+  scheduleEmailedAt DateTime?
 
   instalments Instalment[]
   payments    Payment[]
@@ -495,6 +497,8 @@ model Instalment {
   cancelledAt       DateTime?
   /// Set once the overdue alert has gone out, so it only appears once.
   overdueNotifiedAt DateTime?
+  /// When the student was emailed the reminder 2 days before this instalment is due.
+  reminderEmailedAt DateTime?
 
   payments Payment[]
 

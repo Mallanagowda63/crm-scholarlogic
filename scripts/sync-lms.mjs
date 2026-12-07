@@ -20,6 +20,8 @@
 import { PrismaClient } from "@prisma/client";
 import { MongoClient } from "mongodb";
 
+import { sendFeeEmails } from "./fee-emails.mjs";
+
 try {
   process.loadEnvFile(".env");
 } catch {
@@ -548,6 +550,15 @@ async function tick() {
   } catch (error) {
     console.error(`${new Date().toISOString()} LMS sync failed:`, error?.message ?? error);
     if (ONCE) process.exitCode = 1;
+  }
+  // Fee emails to students run even if the LMS can't be reached.
+  try {
+    const sent = await sendFeeEmails(db);
+    if (sent.schedules || sent.reminders || sent.failed) {
+      console.log(`${new Date().toISOString()} Fee emails: ${sent.schedules} schedules, ${sent.reminders} reminders, ${sent.failed} failed`);
+    }
+  } catch (error) {
+    console.error(`${new Date().toISOString()} Fee emails failed:`, error?.message ?? error);
   } finally {
     running = false;
   }
