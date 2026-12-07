@@ -200,6 +200,8 @@ export async function findDuplicates(
   const matches = await db.student.findMany({
     where: {
       ...(excludeId && { id: { not: excludeId } }),
+      // Deleted records don't count: someone removed earlier can be added again as a new lead.
+      deletedAt: null,
       OR: [
         { phone: { in: phones } },
         { alternatePhone: { in: phones } },

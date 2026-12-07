@@ -180,6 +180,7 @@ export async function parseLeadCsv(text: string): Promise<ParsedImport> {
   const emails = valid.map(({ values }) => values.email).filter((e): e is string => Boolean(e));
   const existing = await db.student.findMany({
     where: {
+      deletedAt: null,
       OR: [
         { phone: { in: phones } },
         { alternatePhone: { in: phones } },
