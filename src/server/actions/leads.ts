@@ -42,7 +42,7 @@ function revalidateLeadPages() {
 }
 
 async function isAssignable(id: string) {
-  const user = await db.user.findFirst({ where: { id, isActive: true, role: "COUNSELLOR" }, select: { id: true } });
+  const user = await db.user.findFirst({ where: { id, isActive: true, role: { in: ["COUNSELLOR", "ADMIN"] } }, select: { id: true } });
   return Boolean(user);
 }
 
@@ -71,7 +71,7 @@ export async function createLead(input: unknown, allowDuplicates: unknown): Prom
       if (duplicates.length > 0) return { ok: false, error: "Possible duplicate.", duplicates };
     }
     if (user.role === "ADMIN" && assignedToId && !(await isAssignable(assignedToId))) {
-      return { ok: false, error: "Choose an active counsellor." };
+      return { ok: false, error: "Choose an active counsellor or admin." };
     }
 
     const stageId = await firstStageId();
@@ -130,7 +130,7 @@ export async function updateLead(id: unknown, input: unknown, allowDuplicates: u
     // Only admins can reassign, and only to an active counsellor.
     const canAssign = user.role === "ADMIN" && assignedToId !== lead.assignedToId;
     if (canAssign && assignedToId && !(await isAssignable(assignedToId))) {
-      return { ok: false, error: "Choose an active counsellor." };
+      return { ok: false, error: "Choose an active counsellor or admin." };
     }
     const data = { ...values, ...(canAssign && { assignedToId }) };
 
@@ -293,7 +293,7 @@ export async function assignLeads(ids: unknown, counsellorId: unknown): Promise<
   if (!parsedIds.success || !parsedCounsellor.success) return { ok: false, error: "That change isn't valid." };
 
   try {
-    if (!(await isAssignable(parsedCounsellor.data))) return { ok: false, error: "Choose an active counsellor." };
+    if (!(await isAssignable(parsedCounsellor.data))) return { ok: false, error: "Choose an active counsellor or admin." };
 
     const leads = await db.student.findMany({
       // Unassigned leads need listing separately, because SQL's "not equal" never matches an empty value.

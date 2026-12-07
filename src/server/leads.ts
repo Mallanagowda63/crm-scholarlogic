@@ -7,6 +7,9 @@ import { BOARD_COLUMN_LIMIT, PAGE_SIZE, type LeadFilters } from "@/lib/leads";
 import type { CurrentUser } from "@/lib/session";
 import type { Tx } from "@/server/audit";
 
+/** The Counsellor filter's value for leads nobody owns yet. */
+export const UNASSIGNED = "none";
+
 /** Counsellors only ever see and change leads assigned to them. */
 export function ownedBy(user: CurrentUser): Prisma.StudentWhereInput {
   return user.role === "COUNSELLOR" ? { assignedToId: user.id } : {};
@@ -58,7 +61,8 @@ function baseWhere(user: CurrentUser, filters: LeadFilters, now: Date): Prisma.S
     ...(filters.source && { sourceId: filters.source }),
     ...(filters.course && { courseInterestId: filters.course }),
     // Counsellors are already limited to their own leads, so this filter is ignored for them.
-    ...(filters.counsellor && user.role !== "COUNSELLOR" && { assignedToId: filters.counsellor }),
+    ...(filters.counsellor &&
+      user.role !== "COUNSELLOR" && { assignedToId: filters.counsellor === UNASSIGNED ? null : filters.counsellor }),
   };
 }
 
@@ -164,8 +168,9 @@ export async function getLeadOptions() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    // Everyone who can own leads: counsellors, and admins (who also take leads themselves).
     db.user.findMany({
-      where: { isActive: true, role: "COUNSELLOR" },
+      where: { isActive: true, role: { in: ["COUNSELLOR", "ADMIN"] } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

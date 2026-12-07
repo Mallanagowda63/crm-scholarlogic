@@ -178,6 +178,7 @@ function LeadsToolbar({ filters }: { filters: LeadFilters }) {
         </FilterSelect>
         {canManage && (
           <FilterSelect label="Counsellor" value={filters.counsellor} onChange={(counsellor) => navigate({ counsellor })}>
+            <NativeSelectOption value="none">Unassigned</NativeSelectOption>
             {options.assignees.map(({ id, name }) => (
               <NativeSelectOption key={id} value={id}>
                 {name}
