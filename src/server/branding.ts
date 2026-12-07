@@ -9,7 +9,7 @@ export const getBranding = cache(async () => {
     select: { name: true, logoUrl: true, primaryColor: true, accentColor: true },
   });
   return {
-    name: org?.name ?? "Theta",
+    name: org?.name ?? "ScholarLogic",
     logoUrl: org?.logoUrl ? withBase("/branding/logo") : null,
     primaryColor: org?.primaryColor ?? "#4F46E5",
     accentColor: org?.accentColor ?? "#8B5CF6",

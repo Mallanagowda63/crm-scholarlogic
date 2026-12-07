@@ -23,10 +23,10 @@ export function LogoMark({ logoUrl, className }: { logoUrl?: string | null; clas
 }
 
 export function Logo({
-  orgName = "Theta",
   logoUrl,
   className,
 }: {
+  /** No longer shown; kept so existing callers still type-check. */
   orgName?: string;
   logoUrl?: string | null;
   className?: string;
@@ -34,10 +34,7 @@ export function Logo({
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
       <LogoMark logoUrl={logoUrl} />
-      <span className="flex min-w-0 flex-col leading-none">
-        <span className="text-sm font-semibold tracking-tight text-foreground">ScholarLogic</span>
-        <span className="mt-1 truncate text-[11px] text-muted-foreground">by {orgName}</span>
-      </span>
+      <span className="text-sm font-semibold tracking-tight text-foreground">ScholarLogic</span>
     </span>
   );
 }

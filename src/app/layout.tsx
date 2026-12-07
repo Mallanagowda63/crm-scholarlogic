@@ -9,7 +9,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "ScholarLogic", template: "%s · ScholarLogic" },
-  description: "The student journey CRM for Theta, from first enquiry to enrolment.",
+  description: "The student journey CRM for ScholarLogic, from first enquiry to enrolment.",
 };
 
 export const viewport: Viewport = {

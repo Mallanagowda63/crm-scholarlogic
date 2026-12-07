@@ -47,7 +47,7 @@ export default async function StudentsPage({
 
   return (
     <>
-      <PageHeader title="Students" description="Everyone currently enrolled at Theta." />
+      <PageHeader title="Students" description="Everyone currently enrolled at ScholarLogic." />
       <StudentFilters q={filters.q} course={filters.course} courses={courses} />
       <Suspense
         fallback={
