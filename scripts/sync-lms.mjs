@@ -2,6 +2,7 @@
 //   - LMS courses           -> CRM courses (fee starts at 0; set it in the CRM, the sync never changes it)
 //   - LMS batches           -> CRM batches (one per course that teaches the batch's subject)
 //   - LMS students          -> CRM students in the "Enrolled" stage ("Lost" when dropped), with their batches
+//                              and an admission for their course, so Fees → Awaiting plan lists them for a fee plan
 //   - LMS registration form -> CRM leads in the "New" stage; the same record becomes the student once verified
 //   - LMS staff listed in LMS_STAFF_EMAILS -> CRM logins that use their LMS password
 // Each copied row keeps the LMS id in "lmsId", so a run updates rows instead of duplicating them.
@@ -172,7 +173,7 @@ async function syncOnce() {
   const subjectById = new Map(subjects.map((s) => [id(s._id), s]));
   const batchById = new Map(batches.map((b) => [id(b._id), b]));
 
-  const n = { courses: 0, batches: 0, students: 0, leads: 0, enrollments: 0, stageMoves: 0, merged: 0, staff: 0 };
+  const n = { courses: 0, batches: 0, students: 0, leads: 0, enrollments: 0, admissions: 0, stageMoves: 0, merged: 0, staff: 0 };
 
   // Pipeline stages and sources (made by the lms_link migration)
   const stages = await db.pipelineStage.findMany();
@@ -273,6 +274,12 @@ async function syncOnce() {
   }
   const enrollments = await db.enrollment.findMany({ select: { id: true, studentId: true, batchId: true, status: true } });
   const enrollmentByKey = new Map(enrollments.map((e) => [`${e.studentId}|${e.batchId}`, e]));
+  const admissions = await db.admission.findMany({
+    where: { status: { not: "CANCELLED" }, deletedAt: null },
+    select: { id: true, studentId: true, courseId: true, batchId: true },
+  });
+  const admissionsByStudent = new Map();
+  for (const a of admissions) admissionsByStudent.set(a.studentId, [...(admissionsByStudent.get(a.studentId) || []), a]);
   const allocationsByStudent = new Map();
   for (const a of allocations) {
     const k = id(a.studentId);
@@ -388,6 +395,40 @@ async function syncOnce() {
         n.enrollments++;
       }
     }
+
+    // An admission for the course they study, so accounts can set up their fee plan.
+    // Made once; after that the CRM's own admission work (batch, fee plan, cancel) is kept.
+    const crmCourseId = courseIdFor.get(id(s.enrollment?.courseId));
+    if (!dropped && crmCourseId) {
+      const own = admissionsByStudent.get(res.row.id) || [];
+      const batchIds = new Set(
+        (await Promise.all(
+          (allocationsByStudent.get(id(s._id)) || [])
+            .filter((a) => a.status === "ACTIVE" || !a.status)
+            .map((a) => crmBatchFor(batchById.get(id(a.batchId)), id(a.courseId) || id(s.enrollment?.courseId))),
+        )).filter(Boolean),
+      );
+      const batch = crmBatches.find((b) => batchIds.has(b.id) && b.courseId === crmCourseId);
+      const current = own.find((a) => a.courseId === crmCourseId);
+      if (!current) {
+        const created = await db.admission.create({
+          data: {
+            studentId: res.row.id,
+            courseId: crmCourseId,
+            batchId: batch?.id ?? null,
+            admissionDate: istDay(s.enrollment?.joiningDate) ?? date(s.enrollmentDate) ?? date(s.createdAt) ?? new Date(),
+            status: "CONFIRMED",
+            notes: "Added by the ScholarLogic LMS",
+          },
+        });
+        admissionsByStudent.set(res.row.id, [...own, created]);
+        n.admissions++;
+      } else if (!current.batchId && batch) {
+        await db.admission.update({ where: { id: current.id }, data: { batchId: batch.id } });
+        current.batchId = batch.id;
+        n.admissions++;
+      }
+    }
   }
 
   // Students removed from the LMS (e.g. a duplicate merged into another record) -> hidden here too
@@ -501,7 +542,7 @@ async function tick() {
     if (total > 0 || ONCE) {
       console.log(
         `${new Date().toISOString()} LMS sync: ${n.courses} courses, ${n.batches} batches, ${n.students} students, ` +
-          `${n.leads} leads, ${n.enrollments} batch places, ${n.stageMoves} stage moves, ${n.merged} duplicates merged, ${n.staff} staff logins changed (${Date.now() - started} ms)`,
+          `${n.leads} leads, ${n.enrollments} batch places, ${n.admissions} admissions, ${n.stageMoves} stage moves, ${n.merged} duplicates merged, ${n.staff} staff logins changed (${Date.now() - started} ms)`,
       );
     }
   } catch (error) {

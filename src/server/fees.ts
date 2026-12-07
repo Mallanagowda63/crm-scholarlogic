@@ -38,7 +38,8 @@ export function getAwaitingFeePlan() {
   return db.admission.findMany({
     where: { feePlanId: null, status: { not: "CANCELLED" }, student: { deletedAt: null } },
     orderBy: { admissionDate: "desc" },
-    take: 100,
+    // Every LMS student gets an admission, so this list can hold a few hundred people.
+    take: 500,
     select: {
       id: true,
       admissionDate: true,
