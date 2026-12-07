@@ -404,7 +404,7 @@ async function syncOnce() {
       const batchIds = new Set(
         (await Promise.all(
           (allocationsByStudent.get(id(s._id)) || [])
-            .filter((a) => a.status === "ACTIVE" || !a.status)
+            .filter((a) => !["DROPPED", "MOVED", "COMPLETED"].includes(a.status))
             .map((a) => crmBatchFor(batchById.get(id(a.batchId)), id(a.courseId) || id(s.enrollment?.courseId))),
         )).filter(Boolean),
       );
