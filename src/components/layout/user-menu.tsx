@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LogOut, Settings } from "lucide-react";
+import { KeyRound, LogOut, MessageCircle, Settings } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -19,12 +19,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/hooks/use-logout";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
+import { setWhatsAppMode, useWhatsAppMode } from "@/lib/whatsapp-mode";
 
 export type ShellUser = { name: string; email: string; role: Role };
 
 export function UserMenu({ user }: { user: ShellUser }) {
   const signOut = useLogout();
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const whatsappMode = useWhatsAppMode();
 
   return (
     <>
@@ -55,6 +57,15 @@ export function UserMenu({ user }: { user: ShellUser }) {
             Settings
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem
+          closeOnClick={false}
+          onClick={() => setWhatsAppMode(whatsappMode === "app" ? "web" : "app")}
+          title="The WhatsApp app opens chats without browser tabs. WhatsApp Web opens a new tab for each chat."
+        >
+          <MessageCircle aria-hidden />
+          <span className="flex-1">WhatsApp opens in</span>
+          <span className="text-xs font-medium text-foreground">{whatsappMode === "app" ? "App" : "Web"}</span>
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setIsChangingPassword(true)}>
           <KeyRound aria-hidden />
           Change password

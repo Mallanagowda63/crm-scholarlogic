@@ -570,6 +570,8 @@ test.describe("templates and messages", () => {
     });
 
     await signIn(page, "counsellor");
+    // This browser uses WhatsApp Web (the account menu choice); the default is the WhatsApp app.
+    await page.addInitScript(() => window.localStorage.setItem("crm-whatsapp-opens", "web"));
     await page.goto(`/students/${student.id}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Message", exact: true }).click();
     const dialog = page.getByRole("dialog");

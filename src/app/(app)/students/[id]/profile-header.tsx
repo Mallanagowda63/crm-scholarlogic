@@ -12,8 +12,9 @@ import { StageBadge } from "@/components/shared/stage-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { initials } from "@/lib/format";
-import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
+import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { useWhatsAppLink } from "@/lib/whatsapp-mode";
 import type { Profile } from "@/server/students";
 
 type OpenDialog = "note" | "contact" | "followUp" | null;
@@ -31,6 +32,7 @@ export function ProfileHeader({
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const whatsapp = useWhatsAppLink()(profile.phone);
   const isStudent = profile.stage.type === "WON";
   const linkClass = cn(buttonVariants({ variant: "outline", size: "lg" }));
 
@@ -73,7 +75,7 @@ export function ProfileHeader({
             <PhoneCall aria-hidden />
             Call
           </a>
-          <a href={whatsappUrl(profile.phone)} target={WHATSAPP_TAB} className={linkClass}>
+          <a href={whatsapp.href} target={whatsapp.target} className={linkClass}>
             <MessageCircle aria-hidden />
             WhatsApp
           </a>

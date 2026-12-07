@@ -13,7 +13,8 @@
 // so counsellors' own work in the CRM (stages of leads, follow-ups, fees, notes) is kept.
 //
 // Settings (.env): LMS_MONGODB_URI (required), LMS_STAFF_EMAILS (comma-separated),
-// LMS_STAFF_ROLE (default ADMIN), LMS_SYNC_MINUTES (default 5).
+// LMS_STAFF_ROLE (default ADMIN), LMS_SYNC_MINUTES (default 5),
+// LMS_IMPORT_PEOPLE (default off: LMS students and registration-form entries are NOT copied in; "on" copies them).
 // Run: node scripts/sync-lms.mjs          (keeps running)
 //      node scripts/sync-lms.mjs --once   (one pass, then exits)
 
@@ -33,6 +34,7 @@ if (!MONGO_URI) {
   console.error("LMS_MONGODB_URI isn't set, so there is nothing to sync from.");
   process.exit(1);
 }
+const IMPORT_PEOPLE = process.env.LMS_IMPORT_PEOPLE === "on";
 const EVERY_MINUTES = Math.max(1, Number(process.env.LMS_SYNC_MINUTES) || 5);
 const STAFF_EMAILS = (process.env.LMS_STAFF_EMAILS || "")
   .split(",")
@@ -255,6 +257,10 @@ async function syncOnce() {
     for (const courseId of coursesTeaching.get(id(b.subjectId)) || []) await crmBatchFor(b, courseId);
   }
 
+  // ---- students and leads. Off unless LMS_IMPORT_PEOPLE=on: since 7 Dec 2026 the CRM's people are only
+  // the ones counsellors add (walk-ins, calls) and the ones lead-source connections bring in.
+  people: {
+  if (!IMPORT_PEOPLE) break people;
   // ---- students and leads
   const crmStudents = await db.student.findMany({
     where: { OR: [{ lmsId: { not: null } }, { deletedAt: null }] },
@@ -506,6 +512,8 @@ async function syncOnce() {
       }
     }
   }
+
+  } // people
 
   // ---- staff logins (only the emails in LMS_STAFF_EMAILS)
   for (const email of STAFF_EMAILS) {

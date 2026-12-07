@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
+import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { useWhatsAppLink } from "@/lib/whatsapp-mode";
 import { logContact } from "@/server/actions/students";
 import { prepareMessage } from "@/server/actions/templates";
 
@@ -35,6 +36,7 @@ export function MessageButton({
   const [body, setBody] = useState("");
   const [recipient, setRecipient] = useState<"student" | "parent">("student");
   const [isPending, startTransition] = useTransition();
+  const whatsappLink = useWhatsAppLink();
 
   function choose(id: string) {
     setTemplateId(id);
@@ -63,7 +65,7 @@ export function MessageButton({
   const phone = recipient === "parent" && student.parentPhone ? student.parentPhone : student.phone;
   const href =
     channel === "WHATSAPP"
-      ? whatsappUrl(phone, body)
+      ? whatsappLink(phone, body).href
       : channel === "EMAIL" && student.email
         ? `mailto:${student.email}?subject=${encodeURIComponent(subject ?? "")}&body=${encodeURIComponent(body)}`
         : null;
@@ -155,7 +157,7 @@ export function MessageButton({
             {href && body.trim() && (
               <a
                 href={href}
-                target={channel === "WHATSAPP" ? WHATSAPP_TAB : "_blank"}
+                target={channel === "WHATSAPP" ? whatsappLink(phone).target : "_blank"}
                 rel={channel === "WHATSAPP" ? undefined : "noreferrer"}
                 onClick={logSend}
                 className={cn(buttonVariants({ size: "lg" }))}

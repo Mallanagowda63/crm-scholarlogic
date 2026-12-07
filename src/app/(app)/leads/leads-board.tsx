@@ -21,8 +21,9 @@ import { StageBadge } from "@/components/shared/stage-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { formatShortDate } from "@/lib/format";
 import { BOARD_COLUMN_LIMIT } from "@/lib/leads";
-import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
+import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { useWhatsAppLink } from "@/lib/whatsapp-mode";
 import type { BoardColumn, LeadRow } from "@/server/leads";
 
 type Move = { leadId: string; toStageId: string };
@@ -185,6 +186,7 @@ function LeadCard({
   isOverlay?: boolean;
 }) {
   const followUp = lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt) : null;
+  const whatsapp = useWhatsAppLink()(lead.phone);
 
   return (
     <article className={cn("rounded-lg border bg-card p-3 text-sm shadow-xs", isOverlay && "rotate-1 shadow-lg")}>
@@ -217,8 +219,8 @@ function LeadCard({
               <Phone className="size-3.5" aria-hidden />
             </a>
             <a
-              href={whatsappUrl(lead.phone)}
-              target={WHATSAPP_TAB}
+              href={whatsapp.href}
+              target={whatsapp.target}
               aria-label={`WhatsApp ${lead.name}`}
               className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             >

@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
+import { useWhatsAppLink } from "@/lib/whatsapp-mode";
 import { changeLeadStages, deleteLead, restoreLead } from "@/server/actions/leads";
 import type { LeadRow } from "@/server/leads";
 
@@ -76,6 +76,7 @@ export function LeadActionsMenu({
   const { openEdit, options, canManage } = useLeadWorkspace();
   const { changeStage } = useStageChanger();
   const [, startTransition] = useTransition();
+  const whatsapp = useWhatsAppLink()(lead.phone);
 
   function remove() {
     startTransition(async () => {
@@ -122,7 +123,7 @@ export function LeadActionsMenu({
           <Phone aria-hidden />
           Call
         </DropdownMenuItem>
-        <DropdownMenuItem render={<a href={whatsappUrl(lead.phone)} target={WHATSAPP_TAB} />}>
+        <DropdownMenuItem render={<a href={whatsapp.href} target={whatsapp.target} />}>
           <MessageCircle aria-hidden />
           WhatsApp
         </DropdownMenuItem>
