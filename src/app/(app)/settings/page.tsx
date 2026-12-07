@@ -12,6 +12,9 @@ import { PageHeader } from "@/components/shared/page-header";
 import { db } from "@/lib/db";
 import { requireModuleAccess } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { integrationViews } from "@/server/lead-integration-views";
+import { integrationKey, kindForSource } from "@/server/lead-integrations";
+import type { SourceConnection } from "@/app/(app)/settings/lead-connect";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -88,16 +91,7 @@ export default async function SettingsPage({
           })}
         />
       )}
-      {section === "sources" && (
-        <ListManager
-          kind="source"
-          singular="source"
-          items={await db.leadSource.findMany({
-            orderBy: [{ isActive: "desc" }, { name: "asc" }],
-            select: { id: true, name: true, isActive: true },
-          })}
-        />
-      )}
+      {section === "sources" && <SourcesSection />}
       {section === "branches" && (
         <ListManager
           kind="branch"
@@ -114,5 +108,29 @@ export default async function SettingsPage({
         />
       )}
     </>
+  );
+}
+
+/** Lead sources, each with a Connect button for bringing in leads from ad and web forms. */
+async function SourcesSection() {
+  const [sources, views] = await Promise.all([
+    db.leadSource.findMany({
+      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, isActive: true, key: true },
+    }),
+    integrationViews(),
+  ]);
+  const connections: Record<string, SourceConnection> = {};
+  for (const source of sources) {
+    const kind = kindForSource(source.key);
+    if (kind) connections[source.id] = { kind, view: views[integrationKey(kind, source.id)] ?? null };
+  }
+  return (
+    <ListManager
+      kind="source"
+      singular="source"
+      items={sources.map(({ id, name, isActive }) => ({ id, name, isActive }))}
+      connections={connections}
+    />
   );
 }

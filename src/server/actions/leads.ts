@@ -205,7 +205,7 @@ async function applyStageChange(
   lostReason: string | undefined,
 ) {
   // Enrolled people hold a seat, so moving in or out of that stage takes or frees one.
-  if (stage.type === "WON") await takeSeat(tx, lead.id);
+  if (stage.type === "WON") await takeSeat(tx, lead.id, { strict: false });
   else if (lead.stage.type === "WON") await releaseSeat(tx, lead.id);
 
   const newReason = stage.type === "LOST" ? (lostReason ?? null) : null;

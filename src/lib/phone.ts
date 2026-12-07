@@ -19,6 +19,14 @@ export function formatPhone(phone: string) {
   return indian ? `+91 ${indian[1]} ${indian[2]}` : phone;
 }
 
-export function whatsappUrl(phone: string) {
-  return `https://wa.me/${phone.replace(/\D/g, "")}`;
+/**
+ * Every WhatsApp link opens in this one named tab, so clicking WhatsApp for the next person
+ * reuses the tab that's already open instead of opening a new tab each time.
+ */
+export const WHATSAPP_TAB = "scholarlogic-whatsapp";
+
+/** Opens the chat straight in WhatsApp Web (wa.me first shows a "Continue to chat" page). */
+export function whatsappUrl(phone: string, text?: string) {
+  const url = `https://web.whatsapp.com/send?phone=${phone.replace(/\D/g, "")}`;
+  return text ? `${url}&text=${encodeURIComponent(text)}` : url;
 }

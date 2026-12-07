@@ -40,21 +40,25 @@ export const LOCKED_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
 export class EnrolmentError extends Error {}
 
 /**
- * Takes a seat for someone moving to Enrolled. They need an admission with a
- * batch and fee plan, and the batch needs room.
+ * Takes a seat for someone moving to Enrolled.
+ * Strict (Enrol student on the Admission tab): they need an admission with a batch and fee plan.
+ * Not strict (moving the lead's stage to Enrolled): people who already joined can be marked
+ * Enrolled straight away; a seat is taken only when their admission has a batch.
+ * Either way, a batch that's full refuses the seat.
  */
-export async function takeSeat(tx: Tx, studentId: string) {
+export async function takeSeat(tx: Tx, studentId: string, { strict = true }: { strict?: boolean } = {}) {
   const admission = await tx.admission.findFirst({
     where: { studentId, status: { not: "CANCELLED" } },
     orderBy: { admissionDate: "desc" },
     include: { student: { select: { name: true } }, batch: { select: { id: true, name: true, capacity: true } } },
   });
+  if (!strict && !admission?.batch) return;
   const name = admission?.student.name;
   if (!admission) {
     const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: { name: true } });
     throw new EnrolmentError(`${student.name} needs an admission and a fee plan before enrolling.`);
   }
-  if (!admission.feePlanId) throw new EnrolmentError(`${name} needs a fee plan before enrolling.`);
+  if (strict && !admission.feePlanId) throw new EnrolmentError(`${name} needs a fee plan before enrolling.`);
   if (!admission.batch) throw new EnrolmentError(`Choose a batch for ${name} before enrolling.`);
 
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SEAT_LOCK})`;

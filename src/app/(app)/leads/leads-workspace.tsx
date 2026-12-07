@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useTypedBeforeHydration } from "@/hooks/use-typed-before-hydration";
+import { withBase } from "@/lib/base-path";
 import { hasActiveFilters, leadsQuery, type LeadFilters } from "@/lib/leads";
 import { cn } from "@/lib/utils";
 import type { LeadOptions } from "@/server/leads";
@@ -91,7 +92,7 @@ function LeadsToolbar({ filters }: { filters: LeadFilters }) {
               Import
             </Button>
             <a
-              href={`/leads/export${exportQuery ? `?${exportQuery}` : ""}`}
+              href={withBase(`/leads/export${exportQuery ? `?${exportQuery}` : ""}`)}
               className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
             >
               <Download aria-hidden />

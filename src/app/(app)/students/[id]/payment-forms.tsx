@@ -52,15 +52,22 @@ export function CreateFeePlanButton({
     z.output<typeof feePlanSchema>
   >({
     resolver: zodResolver(feePlanSchema),
-    defaultValues: { discount: "0", instalmentCount: "3", firstDueDate: today, intervalDays: "30" },
+    defaultValues: {
+      courseFee: courseFee > 0 ? String(courseFee / 100) : "",
+      discount: "0",
+      instalmentCount: "3",
+      firstDueDate: today,
+      intervalDays: "30",
+    },
   });
 
   // A live preview, so the amounts and dates are clear before saving.
   const values = watch();
+  const fee = Math.max(0, Math.round(Number((values.courseFee ?? "").replace(/[₹,\s]/g, "")) * 100) || 0);
   const discount = Math.round(Number(values.discount.replace(/[₹,\s]/g, "")) * 100) || 0;
   const count = Math.min(24, Math.max(1, Number(values.instalmentCount) || 1));
   const interval = Math.max(1, Number(values.intervalDays) || 30);
-  const payable = payableAmount({ totalAmount: courseFee, discountAmount: Math.min(discount, courseFee), gstRateBps });
+  const payable = payableAmount({ totalAmount: fee, discountAmount: Math.min(discount, fee), gstRateBps });
   const amounts = splitIntoInstalments(payable, count);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(values.firstDueDate);
 
@@ -75,7 +82,9 @@ export function CreateFeePlanButton({
           <DialogHeader>
             <DialogTitle>Set up a fee plan</DialogTitle>
             <DialogDescription>
-              Course fee {formatRupees(courseFee)} plus {gstRateBps / 100}% GST.
+              {courseFee > 0
+                ? `The course fee is ${formatRupees(courseFee)} plus ${gstRateBps / 100}% GST. Change it below for this student only.`
+                : `This course has no fee yet. Enter it below (before ${gstRateBps / 100}% GST); it's saved as the course fee for next time.`}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -86,6 +95,14 @@ export function CreateFeePlanButton({
             })}
           >
             <div className="grid grid-cols-2 gap-3">
+              <FormField
+                id="plan-fee"
+                label="Course fee before GST (₹)"
+                error={errors.courseFee?.message}
+                className="col-span-2 space-y-1.5"
+              >
+                <Input id="plan-fee" className="h-10" inputMode="decimal" placeholder="e.g. 45000" {...register("courseFee")} />
+              </FormField>
               <FormField id="plan-discount" label="Discount (₹)" error={errors.discount?.message}>
                 <Input id="plan-discount" className="h-10" inputMode="decimal" {...register("discount")} />
               </FormField>

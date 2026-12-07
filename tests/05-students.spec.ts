@@ -104,7 +104,7 @@ test.describe("the profile", () => {
     await expect(page.getByRole("heading", { name: lead.name })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("Counsellor: Kavya Reddy");
     await expect(page.getByRole("link", { name: /^Call/ })).toHaveAttribute("href", `tel:${lead.phone}`);
-    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", `https://wa.me/${lead.phone.slice(1)}`);
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", `https://web.whatsapp.com/send?phone=${lead.phone.slice(1)}`);
     await expect(page.getByRole("link", { name: "Email" })).toHaveAttribute("href", "mailto:ibex@example.com");
     await expect(page.getByLabel("Breadcrumb").getByRole("link", { name: "Leads" })).toBeVisible();
   });

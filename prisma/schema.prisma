@@ -682,3 +682,39 @@ model LoginAttempt {
   @@index([email, createdAt])
   @@index([createdAt])
 }
+
+/// A lead source connected to an outside lead form (Settings → Lead sources → Connect).
+/// key: "meta" (Facebook & Instagram lead forms, shared by the Instagram and Meta Ads sources),
+/// "google_ads" (Google Ads lead forms), or "source:<LeadSource id>" (any form that can post to a web address).
+model LeadIntegration {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  /// The secret part of the web address the leads are sent to, so it can't be guessed.
+  hookToken   String    @unique
+  /// App secret, access token, Google key: JSON encrypted with AUTH_SECRET (src/server/lead-integrations.ts).
+  secrets     String
+  /// Values that aren't secret, such as the Facebook Page ID and name.
+  settings    Json      @default("{}")
+  isActive    Boolean   @default(true)
+  leadCount   Int       @default(0)
+  lastLeadAt  DateTime?
+  lastTestAt  DateTime?
+  lastError   String?
+  lastErrorAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  externalLeads ExternalLead[]
+}
+
+/// One lead received from an outside form, so a resent lead isn't added twice.
+model ExternalLead {
+  id            String          @id @default(cuid())
+  integrationId String
+  integration   LeadIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  externalId    String
+  studentId     String?
+  createdAt     DateTime        @default(now())
+
+  @@unique([integrationId, externalId])
+}

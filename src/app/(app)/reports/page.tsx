@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { ChartCard, StatTile } from "@/components/shared/stat-tile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { withBase } from "@/lib/base-path";
 import { addDaysToKey, formatKey, formatRupees, indiaDateKey } from "@/lib/format";
 import { parseReportRange, RANGE_PRESETS } from "@/lib/reports";
 import { requireModuleAccess, type CurrentUser } from "@/lib/session";
@@ -79,7 +80,7 @@ export default async function ReportsPage({
 function ExportLink({ report, range, name }: { report: string; range: DateRange; name: string }) {
   return (
     <a
-      href={`/reports/export?report=${report}&from=${range.from}&to=${range.to}`}
+      href={withBase(`/reports/export?report=${report}&from=${range.from}&to=${range.to}`)}
       aria-label={`Export ${name} as CSV`}
       className="inline-flex items-center gap-1 rounded text-sm text-primary-soft-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
     >

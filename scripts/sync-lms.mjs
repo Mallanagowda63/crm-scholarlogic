@@ -5,6 +5,9 @@
 //   - LMS registration form -> CRM leads in the "New" stage; the same record becomes the student once verified
 //   - LMS staff listed in LMS_STAFF_EMAILS -> CRM logins that use their LMS password
 // Each copied row keeps the LMS id in "lmsId", so a run updates rows instead of duplicating them.
+// Someone already in the CRM (a lead typed in by a counsellor, or an earlier form entry) is matched
+// by phone number and first name, and that record is used instead of making a second one.
+// Duplicates made before this check are merged into one record at the end of each pass.
 // The sync only fills fields the LMS has a value for, and only moves a stage to Enrolled or Lost,
 // so counsellors' own work in the CRM (stages of leads, follow-ups, fees, notes) is kept.
 //
@@ -103,6 +106,48 @@ function changes(row, data) {
 }
 const has = (o) => Object.keys(o).length > 0;
 
+// ---------- duplicates
+
+const firstName = (name) => String(name || "").trim().toLowerCase().split(/\s+/)[0] || "";
+/** Same person: same phone and same first name, or the same email. */
+function samePerson(a, b) {
+  if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) return true;
+  return Boolean(a.phone && a.phone === b.phone && firstName(a.name) && firstName(a.name) === firstName(b.name));
+}
+/** Which record to keep: the LMS student, then one typed in the CRM, then the oldest form entry. */
+function keeperFirst(a, b) {
+  const rank = (s) => (s.lmsId?.startsWith("stu:") ? 0 : !s.lmsId ? 1 : 2);
+  return rank(a) - rank(b) || a.createdAt - b.createdAt;
+}
+const MERGE_FIELDS = ["email", "city", "address", "college", "degree", "degreeStream", "degreeScore", "passOutYear", "tenthScore", "twelfthScore", "preferredMode", "joiningDate", "dateOfBirth", "courseInterestId", "photoUrl", "sourceId"];
+
+/** Moves everything from `loser` onto `keeper` (notes, tasks, admissions, fees, batches), then hides `loser`. */
+async function mergeInto(keeper, loser) {
+  const fill = {};
+  for (const k of MERGE_FIELDS) if ((keeper[k] === null || keeper[k] === undefined || keeper[k] === "") && loser[k] != null && loser[k] !== "") fill[k] = loser[k];
+  await db.$transaction(async (tx) => {
+    // The form link moves to a record typed in the CRM, so later syncs update that record.
+    const takeLink = !keeper.lmsId && loser.lmsId;
+    await tx.student.update({ where: { id: loser.id }, data: { deletedAt: new Date(), lmsId: null } });
+    for (const model of ["activity", "task", "document", "demoClass", "academicRecord", "admission", "feePlan"]) {
+      await tx[model].updateMany({ where: { studentId: loser.id }, data: { studentId: keeper.id } });
+    }
+    const kept = new Set((await tx.enrollment.findMany({ where: { studentId: keeper.id }, select: { batchId: true } })).map((e) => e.batchId));
+    for (const e of await tx.enrollment.findMany({ where: { studentId: loser.id } })) {
+      if (kept.has(e.batchId)) await tx.enrollment.delete({ where: { id: e.id } });
+      else await tx.enrollment.update({ where: { id: e.id }, data: { studentId: keeper.id } });
+    }
+    await tx.student.update({ where: { id: keeper.id }, data: { ...fill, ...(takeLink ? { lmsId: loser.lmsId } : {}) } });
+    await tx.activity.create({
+      data: { studentId: keeper.id, type: "NOTE", body: `Merged a duplicate record of ${loser.name} into this one (same person, added twice).` },
+    });
+    if (takeLink) keeper.lmsId = loser.lmsId;
+  });
+  Object.assign(keeper, fill);
+  loser.deletedAt = new Date();
+  loser.lmsId = null;
+}
+
 // ---------- one pass
 
 async function syncOnce() {
@@ -127,7 +172,7 @@ async function syncOnce() {
   const subjectById = new Map(subjects.map((s) => [id(s._id), s]));
   const batchById = new Map(batches.map((b) => [id(b._id), b]));
 
-  const n = { courses: 0, batches: 0, students: 0, leads: 0, enrollments: 0, stageMoves: 0, staff: 0 };
+  const n = { courses: 0, batches: 0, students: 0, leads: 0, enrollments: 0, stageMoves: 0, merged: 0, staff: 0 };
 
   // Pipeline stages and sources (made by the lms_link migration)
   const stages = await db.pipelineStage.findMany();
@@ -209,10 +254,23 @@ async function syncOnce() {
 
   // ---- students and leads
   const crmStudents = await db.student.findMany({
-    where: { lmsId: { not: null } },
-    select: { id: true, lmsId: true, stageId: true, deletedAt: true, name: true, email: true, phone: true, city: true, address: true, college: true, degree: true, degreeStream: true, degreeScore: true, passOutYear: true, tenthScore: true, twelfthScore: true, preferredMode: true, joiningDate: true, dateOfBirth: true, courseInterestId: true, lostReason: true, photoUrl: true, sourceId: true },
+    where: { OR: [{ lmsId: { not: null } }, { deletedAt: null }] },
+    select: { id: true, lmsId: true, stageId: true, deletedAt: true, createdAt: true, name: true, email: true, phone: true, city: true, address: true, college: true, degree: true, degreeStream: true, degreeScore: true, passOutYear: true, tenthScore: true, twelfthScore: true, preferredMode: true, joiningDate: true, dateOfBirth: true, courseInterestId: true, lostReason: true, photoUrl: true, sourceId: true },
   });
-  const byLmsId = new Map(crmStudents.map((s) => [s.lmsId, s]));
+  const byLmsId = new Map(crmStudents.filter((s) => s.lmsId).map((s) => [s.lmsId, s]));
+  // Live records by phone, to find the person when they're already in the CRM
+  const byPhone = new Map();
+  for (const s of crmStudents) {
+    if (s.deletedAt || !s.phone) continue;
+    byPhone.set(s.phone, [...(byPhone.get(s.phone) || []), s]);
+  }
+  /** A live record for the same person: same phone and first name (siblings can share a phone), or same email. */
+  function findSamePerson(data, exceptId) {
+    if (!data.phone) return [];
+    return (byPhone.get(data.phone) || []).filter(
+      (s) => s.id !== exceptId && !s.deletedAt && samePerson(s, data),
+    );
+  }
   const enrollments = await db.enrollment.findMany({ select: { id: true, studentId: true, batchId: true, status: true } });
   const enrollmentByKey = new Map(enrollments.map((e) => [`${e.studentId}|${e.batchId}`, e]));
   const allocationsByStudent = new Map();
@@ -226,9 +284,29 @@ async function syncOnce() {
     let row = byLmsId.get(lmsId) ?? (adoptLmsId ? byLmsId.get(adoptLmsId) : undefined);
     if (!row) {
       if (stage === null) return null; // e.g. a rejected registration that was never in the CRM
+      // Already in the CRM under another record? Use that one instead of adding a duplicate.
+      const same = findSamePerson(data);
+      const isStudent = lmsId.startsWith("stu:");
+      const adoptable = same.find((s) => !s.lmsId) ?? (isStudent ? same.find((s) => s.lmsId?.startsWith("reg:")) : undefined);
+      if (adoptable) {
+        if (adoptable.lmsId) byLmsId.delete(adoptable.lmsId);
+        adoptable.lmsId = null; // so changes() below writes the new link
+        await db.activity.create({
+          data: {
+            studentId: adoptable.id,
+            type: "NOTE",
+            body: isStudent ? `Linked to the ScholarLogic LMS student record (same phone number).` : note,
+            occurredAt: createdAt ?? new Date(),
+          },
+        });
+        byLmsId.set(lmsId, adoptable);
+        return upsertPerson({ lmsId, data, stage, lostReason, sourceId, createdAt, note });
+      }
+      if (same.length > 0) return null; // a form entry for someone the CRM already has
       row = await db.student.create({
         data: { phone: "", ...data, stageId: stage.id, lostReason: stage === LOST ? lostReason : null, sourceId, lmsId, ...(createdAt ? { createdAt } : {}) },
       });
+      if (row.phone) byPhone.set(row.phone, [...(byPhone.get(row.phone) || []), row]);
       await db.activity.create({ data: { studentId: row.id, type: "NOTE", body: note, occurredAt: createdAt ?? new Date() } });
       byLmsId.set(lmsId, row);
       return { row, created: true };
@@ -369,6 +447,23 @@ async function syncOnce() {
     if (res && (res.created || res.changed)) n.leads++;
   }
 
+  // ---- duplicates made before the same-person check: merge each group into one record
+  for (const group of byPhone.values()) {
+    const live = group.filter((s) => !s.deletedAt);
+    if (live.length < 2) continue;
+    for (const a of live) {
+      for (const b of live) {
+        if (a === b || a.deletedAt || b.deletedAt || !samePerson(a, b)) continue;
+        const pair = [a, b].sort(keeperFirst);
+        const [keeper, loser] = pair;
+        // Two LMS students, or two records typed in the CRM, are left for people to sort out.
+        if (loser.lmsId?.startsWith("stu:") || (!keeper.lmsId && !loser.lmsId)) continue;
+        await mergeInto(keeper, loser);
+        n.merged++;
+      }
+    }
+  }
+
   // ---- staff logins (only the emails in LMS_STAFF_EMAILS)
   for (const email of STAFF_EMAILS) {
     const u = users.find((x) => String(x.email).toLowerCase() === email);
@@ -406,7 +501,7 @@ async function tick() {
     if (total > 0 || ONCE) {
       console.log(
         `${new Date().toISOString()} LMS sync: ${n.courses} courses, ${n.batches} batches, ${n.students} students, ` +
-          `${n.leads} leads, ${n.enrollments} batch places, ${n.stageMoves} stage moves, ${n.staff} staff logins changed (${Date.now() - started} ms)`,
+          `${n.leads} leads, ${n.enrollments} batch places, ${n.stageMoves} stage moves, ${n.merged} duplicates merged, ${n.staff} staff logins changed (${Date.now() - started} ms)`,
       );
     }
   } catch (error) {

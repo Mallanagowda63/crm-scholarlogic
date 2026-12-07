@@ -38,7 +38,7 @@ export async function createFeePlan(admissionId: unknown, input: unknown): Promi
   const parsed = feePlanSchema.safeParse(input);
   if (!id.success) return { ok: false, error: NOT_FOUND };
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? GENERIC_ERROR };
-  const { discount, instalmentCount, firstDueDate, intervalDays } = parsed.data;
+  const { courseFee, discount, instalmentCount, firstDueDate, intervalDays } = parsed.data;
 
   try {
     const admission = await db.admission.findFirst({
@@ -47,9 +47,11 @@ export async function createFeePlan(admissionId: unknown, input: unknown): Promi
     });
     if (!admission) return { ok: false, error: NOT_FOUND };
     if (admission.feePlanId) return { ok: false, error: "This admission already has a fee plan." };
-    if (discount > admission.course.fee) return { ok: false, error: "The discount can't be more than the course fee." };
+    const fee = courseFee ?? admission.course.fee;
+    if (fee <= 0) return { ok: false, error: "Enter the course fee." };
+    if (discount > fee) return { ok: false, error: "The discount can't be more than the course fee." };
 
-    const plan = { totalAmount: admission.course.fee, discountAmount: discount, gstRateBps: admission.course.gstRateBps };
+    const plan = { totalAmount: fee, discountAmount: discount, gstRateBps: admission.course.gstRateBps };
     const amounts = splitIntoInstalments(payableAmount(plan), instalmentCount);
 
     await db.$transaction(async (tx) => {
@@ -69,6 +71,19 @@ export async function createFeePlan(admissionId: unknown, input: unknown): Promi
         },
       });
       await tx.admission.update({ where: { id: admission.id }, data: { feePlanId: created.id } });
+      // A course copied from the LMS starts with no fee. The first fee typed in becomes the
+      // course's fee, so the next student's plan starts from it.
+      if (admission.course.fee === 0) {
+        await tx.course.update({ where: { id: admission.courseId }, data: { fee } });
+        await recordAudit(tx, {
+          actorId: user.id,
+          action: "course.updated",
+          entityType: "Course",
+          entityId: admission.courseId,
+          before: { fee: 0 },
+          after: { fee },
+        });
+      }
       await recordAudit(tx, {
         actorId: user.id,
         action: "fee_plan.created",

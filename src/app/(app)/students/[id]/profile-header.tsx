@@ -12,7 +12,7 @@ import { StageBadge } from "@/components/shared/stage-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { initials } from "@/lib/format";
-import { formatPhone, whatsappUrl } from "@/lib/phone";
+import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/server/students";
 
@@ -73,7 +73,7 @@ export function ProfileHeader({
             <PhoneCall aria-hidden />
             Call
           </a>
-          <a href={whatsappUrl(profile.phone)} target="_blank" rel="noreferrer" className={linkClass}>
+          <a href={whatsappUrl(profile.phone)} target={WHATSAPP_TAB} className={linkClass}>
             <MessageCircle aria-hidden />
             WhatsApp
           </a>

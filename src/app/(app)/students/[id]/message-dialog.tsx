@@ -9,7 +9,7 @@ import { buttonVariants, Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { formatPhone, whatsappUrl } from "@/lib/phone";
+import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { logContact } from "@/server/actions/students";
 import { prepareMessage } from "@/server/actions/templates";
@@ -52,7 +52,7 @@ export function MessageButton({
   const phone = recipient === "parent" && student.parentPhone ? student.parentPhone : student.phone;
   const href =
     channel === "WHATSAPP"
-      ? `${whatsappUrl(phone)}?text=${encodeURIComponent(body)}`
+      ? whatsappUrl(phone, body)
       : channel === "EMAIL" && student.email
         ? `mailto:${student.email}?subject=${encodeURIComponent(subject ?? "")}&body=${encodeURIComponent(body)}`
         : null;
@@ -132,8 +132,8 @@ export function MessageButton({
             {href && body.trim() && (
               <a
                 href={href}
-                target="_blank"
-                rel="noreferrer"
+                target={channel === "WHATSAPP" ? WHATSAPP_TAB : "_blank"}
+                rel={channel === "WHATSAPP" ? undefined : "noreferrer"}
                 onClick={logSend}
                 className={cn(buttonVariants({ size: "lg" }))}
               >

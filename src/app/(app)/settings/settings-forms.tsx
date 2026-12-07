@@ -36,6 +36,7 @@ import {
   type SettingsResult,
 } from "@/server/actions/settings";
 import { withBase } from "@/lib/base-path";
+import { SourceConnect, type SourceConnection } from "@/app/(app)/settings/lead-connect";
 
 async function report(action: Promise<SettingsResult>, success: string) {
   try {
@@ -416,10 +417,13 @@ export function ListManager({
   kind,
   singular,
   items,
+  connections,
 }: {
   kind: "source" | "exam" | "branch";
   singular: string;
   items: { id: string; name: string; isActive: boolean }[];
+  /** Lead sources only: how each source can be connected to an outside lead form. */
+  connections?: Record<string, SourceConnection>;
 }) {
   const [name, setName] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -444,10 +448,13 @@ export function ListManager({
       </form>
       <Card className="gap-0 divide-y p-0">
         {items.map((item) => (
-          <ListItem key={item.id} kind={kind} item={item} />
+          <ListItem key={item.id} kind={kind} item={item} connection={connections?.[item.id]} />
         ))}
       </Card>
-      <p className="mt-2 text-xs text-muted-foreground">Hiding removes it from new forms. Past records keep it.</p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Hiding removes it from new forms. Past records keep it.
+        {connections && " Connect a source to bring in leads from its ad or web forms automatically."}
+      </p>
     </>
   );
 }
@@ -455,9 +462,11 @@ export function ListManager({
 function ListItem({
   kind,
   item,
+  connection,
 }: {
   kind: "source" | "exam" | "branch";
   item: { id: string; name: string; isActive: boolean };
+  connection?: SourceConnection;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(item.name);
@@ -491,6 +500,7 @@ function ListItem({
         {item.name}
         {!item.isActive && <span className="ml-2 text-xs text-muted-foreground">Hidden</span>}
       </span>
+      {connection && <SourceConnect source={item} connection={connection} />}
       <Button variant="ghost" size="icon" aria-label={`Rename ${item.name}`} onClick={() => setIsEditing(true)}>
         <Pencil />
       </Button>

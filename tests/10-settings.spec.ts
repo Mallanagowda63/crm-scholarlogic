@@ -579,15 +579,16 @@ test.describe("templates and messages", () => {
     await expect(body).toHaveValue(/Hi Template Fill Sparrow, your Data Analytics & Power BI Mastery fee instalment is due on 20 Apr 2027/);
 
     const link = dialog.getByRole("link", { name: "Open WhatsApp" });
-    expect(await link.getAttribute("href")).toContain(`https://wa.me/${student.phone.slice(1)}?text=Hi%20Template`);
+    expect(await link.getAttribute("href")).toContain(`https://web.whatsapp.com/send?phone=${student.phone.slice(1)}&text=Hi%20Template`);
 
     await dialog.getByLabel("Send to").selectOption("parent");
-    expect(await link.getAttribute("href")).toContain(`https://wa.me/${student.parentPhone!.slice(1)}?text=`);
+    expect(await link.getAttribute("href")).toContain(`https://web.whatsapp.com/send?phone=${student.parentPhone!.slice(1)}&text=`);
     await body.fill("Edited message for the parent.");
     expect(await link.getAttribute("href")).toContain(encodeURIComponent("Edited message for the parent."));
 
-    // The link opens in a new tab, which is answered here so the test never reaches the real site.
-    await page.context().route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "stub" }));
+    // The link opens in the shared WhatsApp tab, which is answered here so the test never reaches the real site.
+    expect(await link.getAttribute("target")).toBe("scholarlogic-whatsapp");
+    await page.context().route("https://web.whatsapp.com/**", (route) => route.fulfill({ status: 200, body: "stub" }));
     const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
     await popup.close();
     await expect

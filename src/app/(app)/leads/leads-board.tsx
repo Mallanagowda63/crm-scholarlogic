@@ -21,7 +21,7 @@ import { StageBadge } from "@/components/shared/stage-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { formatShortDate } from "@/lib/format";
 import { BOARD_COLUMN_LIMIT } from "@/lib/leads";
-import { formatPhone, whatsappUrl } from "@/lib/phone";
+import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import type { BoardColumn, LeadRow } from "@/server/leads";
 
@@ -218,8 +218,7 @@ function LeadCard({
             </a>
             <a
               href={whatsappUrl(lead.phone)}
-              target="_blank"
-              rel="noreferrer"
+              target={WHATSAPP_TAB}
               aria-label={`WhatsApp ${lead.name}`}
               className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             >

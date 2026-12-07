@@ -93,6 +93,8 @@ export const admissionSchema = z.object({
 export type AdmissionFormValues = z.input<typeof admissionSchema>;
 
 export const feePlanSchema = z.object({
+  /** The course fee before GST for this student. Left out, the course's own fee is used. */
+  courseFee: rupeesToPaise({ min: 1 }).optional(),
   discount: rupeesToPaise({ min: 0 }),
   instalmentCount: wholeNumber("Instalments", 1, 24),
   firstDueDate: dateKey,

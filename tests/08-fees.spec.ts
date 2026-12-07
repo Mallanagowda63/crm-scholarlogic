@@ -406,6 +406,31 @@ test.describe("fee plans", () => {
     await expect(page.getByLabel(/Fee summary for/)).toContainText(rupees(payable));
   });
 
+  test("a course with no fee (copied from the LMS) takes the fee typed in the plan", async ({ page }) => {
+    const { student, admission } = await makeLead("No Fee Course Wren", "counsellor", "Admitted").then(async (lead) => {
+      const noFee = await db.course.create({ data: { code: `NOFEE${Date.now() % 100000}`, name: "No Fee Course", fee: 0, durationMonths: 3 } });
+      const created = await db.admission.create({ data: { studentId: lead.id, courseId: noFee.id, admissionDate: new Date() } });
+      return { student: lead, admission: created };
+    });
+    await signIn(page, "accounts");
+    await page.goto(tab(student.id, "payments"), { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Set up fee plan" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("This course has no fee yet");
+    await dialog.getByRole("button", { name: "Create plan" }).click();
+    await expect(dialog).toContainText("Enter an amount from ₹1 to ₹1 crore");
+
+    await dialog.getByLabel("Course fee before GST (₹)").fill("40,000");
+    await dialog.getByLabel("Instalments").fill("2");
+    await expect(dialog.getByLabel("Instalment preview")).toContainText(rupees(4720000));
+    await dialog.getByRole("button", { name: "Create plan" }).click();
+    await expectToast(page, "Fee plan created");
+
+    const saved = await db.admission.findUniqueOrThrow({ where: { id: admission.id }, include: { feePlan: true, course: true } });
+    expect(saved.feePlan!.totalAmount).toBe(4000000);
+    expect(saved.course.fee).toBe(4000000);
+  });
+
   test("a due date lasts all of that day in India", async ({ page }) => {
     const { student, plan } = await makeAdmitted("Due Today Koi");
     const today = india(new Date());
