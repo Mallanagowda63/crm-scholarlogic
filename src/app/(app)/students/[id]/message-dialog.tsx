@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/shared/form-field";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPhone, whatsappUrl, WHATSAPP_TAB } from "@/lib/phone";
@@ -15,6 +16,9 @@ import { logContact } from "@/server/actions/students";
 import { prepareMessage } from "@/server/actions/templates";
 
 export type TemplateOption = { id: string; name: string; channel: "WHATSAPP" | "EMAIL" };
+
+/** Always offered, so a message can be written even when no saved template fits. */
+const OWN = { WHATSAPP: "own:WHATSAPP", EMAIL: "own:EMAIL" } as const;
 
 /** Opens WhatsApp or the email app with the message ready. Nothing is sent without the person pressing send there. */
 export function MessageButton({
@@ -36,12 +40,19 @@ export function MessageButton({
     setTemplateId(id);
     setChannel(null);
     setBody("");
+    setSubject(null);
     if (!id) return;
+    if (id === OWN.WHATSAPP || id === OWN.EMAIL) {
+      setChannel(id === OWN.EMAIL ? "EMAIL" : "WHATSAPP");
+      setSubject(id === OWN.EMAIL ? "" : null);
+      setBody(`Hi ${student.name}, `);
+      return;
+    }
     startTransition(async () => {
       const result = await prepareMessage(student.id, id).catch(() => null);
       if (result?.ok) {
         setChannel(result.channel);
-        setSubject(result.subject);
+        setSubject(result.channel === "EMAIL" ? (result.subject ?? "") : null);
         setBody(result.body);
       } else {
         toast.error(result?.error ?? "Couldn't prepare that message. Please try again.");
@@ -91,6 +102,8 @@ export function MessageButton({
                 className="w-full [&>select]:h-10"
               >
                 <NativeSelectOption value="">Choose a template</NativeSelectOption>
+                <NativeSelectOption value={OWN.WHATSAPP}>Write my own (WhatsApp)</NativeSelectOption>
+                <NativeSelectOption value={OWN.EMAIL}>Write my own (Email)</NativeSelectOption>
                 {templates.map(({ id, name, channel: templateChannel }) => (
                   <NativeSelectOption key={id} value={id}>
                     {name} ({templateChannel === "EMAIL" ? "Email" : "WhatsApp"})
@@ -98,6 +111,11 @@ export function MessageButton({
                 ))}
               </NativeSelect>
             </FormField>
+            {templates.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No saved templates yet. Admins can add them under Communication.
+              </p>
+            )}
             {isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Preparing message" />}
             {channel === "WHATSAPP" && student.parentPhone && (
               <FormField id="message-recipient" label="Send to">
@@ -114,6 +132,11 @@ export function MessageButton({
                     {student.parentName ?? "Parent"}, {formatPhone(student.parentPhone)}
                   </NativeSelectOption>
                 </NativeSelect>
+              </FormField>
+            )}
+            {channel === "EMAIL" && subject !== null && (
+              <FormField id="message-subject" label="Subject">
+                <Input id="message-subject" value={subject} onChange={(event) => setSubject(event.target.value)} />
               </FormField>
             )}
             {channel && (
